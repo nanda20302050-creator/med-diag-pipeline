@@ -405,59 +405,94 @@ h1, h2, h3, h4, h5, h6, p, span, label, li {
 .bio-flag.warn { color: var(--status-warn); background: rgba(245, 158, 11, 0.10); }
 .bio-flag.risk { color: var(--status-risk); background: rgba(239, 68, 68, 0.11); }
 
-/* Buttons & segmented controls */
+/* Buttons — guaranteed high contrast in all states (default, hover, active, focus) */
 .stButton > button,
-button[data-testid="stBaseButton-primary"],
 button[data-testid="stBaseButton-secondary"],
 div[data-testid="stDownloadButton"] > button {
   width: 100%;
   font-family: 'Inter', sans-serif;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
+  line-height: 1.25;
+  white-space: nowrap;
   border-radius: 8px;
-  border: 1px solid var(--border-subtle);
-  background: var(--bg-elevated);
-  color: var(--text-primary);
-  padding: 0.52rem 0.9rem;
-  box-shadow: none;
-  transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
+  border: 1px solid #2C3A4E !important;
+  background-color: #1A232E !important;
+  color: #E2E8F0 !important;
+  padding: 0.50rem 0.75rem;
+  box-shadow: none !important;
+  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
 }
 
 .stButton > button:hover,
+.stButton > button:focus-visible,
 button[data-testid="stBaseButton-secondary"]:hover,
-div[data-testid="stDownloadButton"] > button:hover {
-  background: var(--bg-elevated);
-  border-color: var(--action-primary);
-  color: var(--text-primary);
+button[data-testid="stBaseButton-secondary"]:focus-visible,
+div[data-testid="stDownloadButton"] > button:hover,
+div[data-testid="stDownloadButton"] > button:focus-visible {
+  background-color: #223042 !important;
+  border-color: #0EA5E9 !important;
+  color: #FFFFFF !important;
+}
+
+.stButton > button:active,
+button[data-testid="stBaseButton-secondary"]:active,
+div[data-testid="stDownloadButton"] > button:active {
+  background-color: #15202E !important;
+  border-color: #38BDF8 !important;
+  color: #FFFFFF !important;
+}
+
+.stButton > button p,
+button[data-testid="stBaseButton-secondary"] p,
+div[data-testid="stDownloadButton"] > button p {
+  color: inherit !important;
 }
 
 .stButton > button[kind="primary"],
 button[data-testid="stBaseButton-primary"] {
-  background: var(--action-primary);
-  border-color: var(--action-primary);
-  color: #061019;
+  width: 100%;
+  font-family: 'Inter', sans-serif;
+  font-size: 0.82rem;
+  font-weight: 700;
+  line-height: 1.25;
+  white-space: nowrap;
+  border-radius: 8px;
+  background-color: #0EA5E9 !important;
+  border: 1px solid #0EA5E9 !important;
+  color: #061019 !important;
+  padding: 0.50rem 0.75rem;
+  box-shadow: none !important;
 }
 
 .stButton > button[kind="primary"]:hover,
-button[data-testid="stBaseButton-primary"]:hover {
-  background: var(--action-hover);
-  border-color: var(--action-hover);
-  color: #061019;
+.stButton > button[kind="primary"]:focus-visible,
+button[data-testid="stBaseButton-primary"]:hover,
+button[data-testid="stBaseButton-primary"]:focus-visible {
+  background-color: #38BDF8 !important;
+  border-color: #38BDF8 !important;
+  color: #061019 !important;
+}
+
+.stButton > button[kind="primary"]:active,
+button[data-testid="stBaseButton-primary"]:active {
+  background-color: #0284C7 !important;
+  border-color: #0284C7 !important;
+  color: #FFFFFF !important;
+}
+
+.stButton > button[kind="primary"] p,
+button[data-testid="stBaseButton-primary"] p {
+  color: inherit !important;
+  font-weight: 700 !important;
 }
 
 .stButton > button:disabled,
 button[data-testid="stBaseButton-primary"]:disabled {
-  background: var(--bg-elevated);
-  border-color: var(--border-subtle);
-  color: var(--text-muted);
-  opacity: 0.6;
-}
-
-div[data-testid="stSegmentedControl"] {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  padding: 3px;
+  background-color: var(--bg-elevated) !important;
+  border-color: var(--border-subtle) !important;
+  color: var(--text-muted) !important;
+  opacity: 0.55;
 }
 
 div[data-testid="stSlider"] label p,
@@ -469,11 +504,15 @@ div[data-testid="stSelectbox"] label p {
 }
 
 div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
-  background: var(--bg-elevated);
-  border: 1px solid var(--border-subtle);
+  background-color: var(--bg-elevated) !important;
+  border: 1px solid var(--border-subtle) !important;
   border-radius: 8px;
   font-size: 0.84rem;
-  color: var(--text-primary);
+  color: var(--text-primary) !important;
+}
+
+div[data-testid="stSelectbox"] div[data-baseweb="select"] span {
+  color: var(--text-primary) !important;
 }
 
 /* Verdict card */
@@ -742,7 +781,7 @@ def initialize_session_state() -> None:
     st.session_state.setdefault("assessment_history", [])
     st.session_state.setdefault("live_what_if", True)
     st.session_state.setdefault("intake_step", "1. Health History")
-    st.session_state.setdefault("output_view", "Risk Summary")
+    st.session_state.setdefault("output_view", "Summary")
     st.session_state.setdefault("accuracy_chart", "Accuracy Table")
 
 
@@ -755,6 +794,37 @@ def apply_preset(preset: dict) -> None:
 
 def set_intake_step(step_name: str) -> None:
     st.session_state["intake_step"] = step_name
+
+
+def render_button_nav(
+    options: list[str],
+    state_key: str,
+    columns_per_row: int | None = None,
+) -> str:
+    """Render high-contrast pill navigation buttons backed by session_state."""
+
+    current = st.session_state.get(state_key, options[0])
+    if current not in options:
+        current = options[0]
+        st.session_state[state_key] = current
+
+    per_row = columns_per_row or len(options)
+    for start in range(0, len(options), per_row):
+        row_opts = options[start : start + per_row]
+        cols = st.columns(len(row_opts), gap="small")
+        for col, opt in zip(cols, row_opts):
+            is_active = opt == current
+            with col:
+                if st.button(
+                    opt,
+                    key=f"nav_{state_key}_{opt}",
+                    type="primary" if is_active else "secondary",
+                    use_container_width=True,
+                ):
+                    st.session_state[state_key] = opt
+                    st.rerun()
+
+    return st.session_state.get(state_key, options[0])
 
 
 def collect_inputs() -> dict:
@@ -1115,8 +1185,7 @@ def render_compare_patients_view(values: dict) -> None:
 
 
 def render_model_accuracy_view(metadata: dict) -> None:
-    chart_choice = st.segmented_control(
-        "Select view",
+    chart_choice = render_button_nav(
         options=[
             "Accuracy Table",
             "Separation (ROC)",
@@ -1125,10 +1194,10 @@ def render_model_accuracy_view(metadata: dict) -> None:
             "Confusion Matrix",
             "Sample Size Curve",
         ],
-        default="Accuracy Table",
-        key="accuracy_chart",
-        label_visibility="collapsed",
+        state_key="accuracy_chart",
+        columns_per_row=3,
     )
+    st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
     if chart_choice == "Accuracy Table":
         if MODEL_COMPARISON_CSV.exists():
@@ -1246,27 +1315,32 @@ def main() -> None:
         with st.container(border=True, key="card-intake"):
             card_heading("Patient Information", "Choose a quick preset or walk through the 3 steps.")
 
-            # Quick presets
+            # Quick presets (crisp single-line labels)
             b1, b2, b3 = st.columns(3, gap="small")
             with b1:
-                st.button("Healthy Sample", on_click=apply_preset, args=(LOW_RISK_SAMPLE,))
+                st.button("Healthy", on_click=apply_preset, args=(LOW_RISK_SAMPLE,), help="Load a low-risk example patient")
             with b2:
-                st.button("High-Risk Sample", on_click=apply_preset, args=(HIGH_RISK_SAMPLE,))
+                st.button("High-Risk", on_click=apply_preset, args=(HIGH_RISK_SAMPLE,), help="Load a high-risk example patient")
             with b3:
-                st.button("Reset", on_click=apply_preset, args=(DEFAULT_SAMPLE,))
+                st.button("Reset", on_click=apply_preset, args=(DEFAULT_SAMPLE,), help="Reset to cohort median defaults")
 
             st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
             # Step switcher buttons
-            step_options = ["1. Health History", "2. Lab Results", "3. Check-up Days"]
-            selected_step = st.segmented_control(
-                "Intake Step",
-                options=step_options,
-                key="intake_step",
-                label_visibility="collapsed",
-            )
-            if selected_step is None:
-                selected_step = step_options[0]
+            step_options = ["1. History", "2. Labs", "3. Days"]
+            step_map = {
+                "1. History": "1. Health History",
+                "2. Labs": "2. Lab Results",
+                "3. Days": "3. Check-up Days",
+            }
+            reverse_map = {v: k for k, v in step_map.items()}
+            st.session_state.setdefault("intake_step_short", reverse_map.get(st.session_state.get("intake_step"), "1. History"))
+            if st.session_state.get("intake_step") in reverse_map:
+                st.session_state["intake_step_short"] = reverse_map[st.session_state["intake_step"]]
+
+            selected_short = render_button_nav(step_options, state_key="intake_step_short", columns_per_row=3)
+            selected_step = step_map[selected_short]
+            st.session_state["intake_step"] = selected_step
 
             st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
@@ -1418,30 +1492,27 @@ def main() -> None:
 
         with st.container(border=True, key="card-panel"):
             view_options = [
-                "Risk Summary",
-                "Compare Patients",
-                "Model Accuracy",
-                "Data Charts",
-                "Recent Checks",
+                "Summary",
+                "Compare",
+                "Accuracy",
+                "Charts",
+                "History",
             ]
-            active_view = st.segmented_control(
-                "Panel View",
-                options=view_options,
-                key="output_view",
-                label_visibility="collapsed",
+            active_view = render_button_nav(
+                view_options,
+                state_key="output_view",
+                columns_per_row=5,
             )
-            if active_view is None:
-                active_view = "Risk Summary"
 
             st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
-            if active_view == "Risk Summary":
+            if active_view == "Summary":
                 render_risk_summary_view(assessment, explanation)
-            elif active_view == "Compare Patients":
+            elif active_view == "Compare":
                 render_compare_patients_view(current_values)
-            elif active_view == "Model Accuracy":
+            elif active_view == "Accuracy":
                 render_model_accuracy_view(metadata)
-            elif active_view == "Data Charts":
+            elif active_view == "Charts":
                 render_data_explorer_view()
             else:
                 render_history_view()
