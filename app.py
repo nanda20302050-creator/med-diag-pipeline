@@ -1,14 +1,8 @@
-"""Clinical decision-support UI for the heart failure mortality risk engine.
+"""Heart Health Risk Checker — Clinical Decision-Support Dashboard.
 
-Implements Document 4 (clinical dark-mode precision dashboard) and Document 5
-(app flow, edge cases) plus Tier 1-4 enhancements:
-  - Calibrated probability display & optimal threshold readout
-  - Per-patient local risk driver explainability (Plotly)
-  - Real-time clinical biomarker abnormality flags
-  - Live What-If sensitivity mode
-  - Patient cohort benchmarking overlay
-  - Interactive Plotly diagnostics (ROC, PR, Calibration, Learning Curve)
-  - In-session assessment history log & downloadable clinical PDF report
+Clean, progressive-disclosure dark-mode interface using Document 4 design
+tokens and Document 5 error guards, paired with plain-English clinical labels,
+smooth sliders, step buttons, and focused on-demand views.
 
 Run:
     python -m streamlit run app.py
@@ -75,7 +69,6 @@ FIGURES_DIR = REPORTS_DIR / "figures"
 MODEL_COMPARISON_CSV = REPORTS_DIR / "model_comparison.csv"
 FEATURE_IMPORTANCE_CSV = REPORTS_DIR / "feature_importance.csv"
 EVAL_SUMMARY_JSON = REPORTS_DIR / "metrics" / "evaluation_summary.json"
-TUNED_PARAMS_JSON = REPORTS_DIR / "metrics" / "tuned_hyperparameters.json"
 
 _CFG = load_config()
 
@@ -97,7 +90,7 @@ FIELD_SPECS: dict[str, dict] = {
         "max": float(_CFG["clinical_bounds"]["age"][1]),
         "default": 60.0,
         "step": 1.0,
-        "help": "Patient age at clinical presentation.",
+        "help": "Patient's age in years.",
     },
     "sex": {
         "label": "Biological sex",
@@ -106,16 +99,16 @@ FIELD_SPECS: dict[str, dict] = {
         "min": 0,
         "max": 1,
         "default": 1,
-        "help": "0 = Female, 1 = Male.",
+        "help": "Biological sex recorded at intake.",
     },
     "smoking": {
-        "label": "Smoking",
+        "label": "Smoker",
         "unit": "",
         "kind": "binary",
         "min": 0,
         "max": 1,
         "default": 0,
-        "help": "Current smoker status.",
+        "help": "Does the patient currently smoke?",
     },
     "diabetes": {
         "label": "Diabetes",
@@ -124,87 +117,89 @@ FIELD_SPECS: dict[str, dict] = {
         "min": 0,
         "max": 1,
         "default": 0,
-        "help": "Diagnosed diabetes mellitus.",
+        "help": "Has the patient been diagnosed with diabetes?",
     },
     "anaemia": {
-        "label": "Anaemia",
+        "label": "Low Red Blood Cells (Anaemia)",
         "unit": "",
         "kind": "binary",
         "min": 0,
         "max": 1,
         "default": 0,
-        "help": "Decrease in red blood cell count.",
+        "help": "Low red blood cell count or low hemoglobin.",
     },
     "high_blood_pressure": {
-        "label": "High blood pressure",
+        "label": "High Blood Pressure",
         "unit": "",
         "kind": "binary",
         "min": 0,
         "max": 1,
         "default": 0,
-        "help": "Diagnosed hypertension.",
+        "help": "Diagnosed high blood pressure (hypertension).",
     },
     "ejection_fraction": {
-        "label": "Ejection fraction",
+        "label": "Heart Pumping Strength (Ejection Fraction)",
         "unit": "%",
         "kind": "int",
         "min": int(_CFG["clinical_bounds"]["ejection_fraction"][0]),
         "max": int(_CFG["clinical_bounds"]["ejection_fraction"][1]),
         "default": 38,
         "step": 1,
-        "help": "Percentage of blood leaving the heart per contraction.",
+        "help": "Percentage of blood pumped out with each heartbeat (healthy is usually 55%+).",
     },
     "serum_creatinine": {
-        "label": "Serum creatinine",
+        "label": "Kidney Health Marker (Creatinine)",
         "unit": "mg/dL",
         "kind": "float",
         "min": float(_CFG["clinical_bounds"]["serum_creatinine"][0]),
         "max": float(_CFG["clinical_bounds"]["serum_creatinine"][1]),
         "default": 1.1,
         "step": 0.1,
-        "help": "Serum creatinine level in the blood.",
+        "help": "Shows how well the kidneys filter waste (healthy is usually 0.6–1.3).",
     },
     "serum_sodium": {
-        "label": "Serum sodium",
+        "label": "Blood Sodium Level",
         "unit": "mEq/L",
         "kind": "int",
         "min": int(_CFG["clinical_bounds"]["serum_sodium"][0]),
         "max": int(_CFG["clinical_bounds"]["serum_sodium"][1]),
         "default": 137,
         "step": 1,
-        "help": "Serum sodium level in the blood.",
+        "help": "Salt balance in the bloodstream (healthy is usually 135–145).",
     },
     "creatinine_phosphokinase": {
-        "label": "Creatinine phosphokinase",
+        "label": "Heart & Muscle Enzyme (CPK)",
         "unit": "mcg/L",
         "kind": "int",
         "min": int(_CFG["clinical_bounds"]["creatinine_phosphokinase"][0]),
         "max": int(_CFG["clinical_bounds"]["creatinine_phosphokinase"][1]),
         "default": 250,
         "step": 10,
-        "help": "CPK enzyme level in the blood.",
+        "help": "Enzyme released into the blood when heart or muscle tissue is stressed.",
     },
     "platelets": {
-        "label": "Platelets",
+        "label": "Blood Platelets",
         "unit": "kiloplatelets/mL",
         "kind": "float",
         "min": float(_CFG["clinical_bounds"]["platelets"][0]),
         "max": float(_CFG["clinical_bounds"]["platelets"][1]),
         "default": 262000.0,
         "step": 1000.0,
-        "help": "Platelet count in the blood.",
+        "help": "Cells that help blood clot (healthy is usually 150,000–450,000).",
     },
     "time": {
-        "label": "Follow-up period",
+        "label": "Check-up Period",
         "unit": "days",
         "kind": "int",
         "min": int(_CFG["clinical_bounds"]["time"][0]),
         "max": int(_CFG["clinical_bounds"]["time"][1]),
         "default": 115,
         "step": 1,
-        "help": "Documented follow-up period for this patient.",
+        "help": "Number of days the patient has been monitored since the initial visit.",
     },
 }
+
+DEFAULT_SAMPLE = {field: FIELD_SPECS[field]["default"] for field in FIELD_ORDER}
 
 LOW_RISK_SAMPLE = {
     "age": 45.0,
@@ -236,14 +231,24 @@ HIGH_RISK_SAMPLE = {
     "time": 8,
 }
 
-EDA_FIGURES = [
-    ("target_distribution.png", "Mortality class balance"),
-    ("time_distribution.png", "Follow-up period distribution"),
-    ("age_distribution.png", "Age distribution"),
-    ("ejection_fraction_distribution.png", "Ejection fraction distribution"),
-    ("serum_creatinine_distribution.png", "Serum creatinine distribution"),
-    ("target_correlations.png", "Feature correlation with mortality"),
-]
+EDA_FIGURES = {
+    "Outcome Breakdown (Recovered vs High Risk)": "target_distribution.png",
+    "Check-up Days Distribution": "time_distribution.png",
+    "Patient Age Distribution": "age_distribution.png",
+    "Heart Pumping Strength Distribution": "ejection_fraction_distribution.png",
+    "Kidney Marker (Creatinine) Distribution": "serum_creatinine_distribution.png",
+    "Which Factors Link Most to Risk": "target_correlations.png",
+}
+
+FRIENDLY_FLAG_LABELS = {
+    "NORMAL RANGE": "Normal",
+    "BELOW NORMAL": "Low — Watch",
+    "ELEVATED": "High — Watch",
+    "BORDERLINE": "Borderline",
+    "CRITICAL LOW": "Critically Low",
+    "CRITICAL HIGH": "Critically High",
+    "CRITICAL": "Critical",
+}
 
 # ---------------------------------------------------------------------------
 # Document 4 design tokens
@@ -258,7 +263,7 @@ DESIGN_TOKENS_CSS = """
   --border-subtle: #243040;  /* Crisp 1px card dividers */
   --text-primary: #F1F5F9;   /* Headings, primary clinical labels */
   --text-muted: #94A3B8;     /* Units, reference ranges, captions */
-  --action-primary: #0EA5E9; /* Primary "Run Diagnostic" CTA, active accents */
+  --action-primary: #0EA5E9; /* Primary CTA, active accents */
   --action-hover: #0284C7;   /* Primary button hover state */
   --status-safe: #10B981;    /* Low risk prediction badge */
   --status-warn: #F59E0B;    /* Moderate risk prediction badge & validation warnings */
@@ -276,8 +281,8 @@ DESIGN_TOKENS_CSS = """
 }
 
 .block-container {
-  padding-top: 2.0rem;
-  padding-bottom: 2.5rem;
+  padding-top: 1.6rem;
+  padding-bottom: 2.2rem;
   max-width: 1440px;
 }
 
@@ -291,15 +296,15 @@ h1, h2, h3, h4, h5, h6, p, span, label, li {
   align-items: center;
   justify-content: space-between;
   gap: 16px;
-  padding: 18px 22px;
-  margin-bottom: 20px;
+  padding: 16px 22px;
+  margin-bottom: 18px;
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
 }
 
 .app-title {
-  font-size: 1.22rem;
+  font-size: 1.24rem;
   font-weight: 700;
   letter-spacing: -0.01em;
   color: var(--text-primary);
@@ -307,7 +312,7 @@ h1, h2, h3, h4, h5, h6, p, span, label, li {
 
 .app-subtitle {
   margin-top: 4px;
-  font-size: 0.82rem;
+  font-size: 0.83rem;
   color: var(--text-muted);
 }
 
@@ -349,10 +354,8 @@ h1, h2, h3, h4, h5, h6, p, span, label, li {
 
 .model-dot.offline { background: var(--status-risk); }
 
-.st-key-card-demographics,
-.st-key-card-biomarkers,
-.st-key-card-followup,
-.st-key-card-transparency {
+.st-key-card-intake,
+.st-key-card-panel {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle) !important;
   border-radius: 8px;
@@ -360,57 +363,62 @@ h1, h2, h3, h4, h5, h6, p, span, label, li {
   box-shadow: none;
 }
 
-.st-key-card-demographics div[data-testid="stVerticalBlock"],
-.st-key-card-biomarkers div[data-testid="stVerticalBlock"],
-.st-key-card-followup div[data-testid="stVerticalBlock"],
-.st-key-card-transparency div[data-testid="stVerticalBlock"] {
+.st-key-card-intake div[data-testid="stVerticalBlock"],
+.st-key-card-panel div[data-testid="stVerticalBlock"] {
   border: none !important;
   background: transparent;
 }
 
 .card-label {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   font-weight: 600;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-primary);
   margin-bottom: 2px;
 }
 
 .card-hint {
-  font-size: 0.72rem;
+  font-size: 0.76rem;
   color: var(--text-muted);
-  margin-bottom: 8px;
+  margin-bottom: 12px;
+}
+
+.bio-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 2px;
+  margin-bottom: -4px;
 }
 
 .bio-flag {
   display: inline-block;
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.67rem;
+  font-size: 0.68rem;
   font-weight: 600;
-  padding: 2px 7px;
+  padding: 2px 8px;
   border-radius: 4px;
-  margin-top: -6px;
-  margin-bottom: 8px;
   border: 1px solid currentColor;
 }
 .bio-flag.safe { color: var(--status-safe); background: rgba(16, 185, 129, 0.09); }
 .bio-flag.warn { color: var(--status-warn); background: rgba(245, 158, 11, 0.10); }
 .bio-flag.risk { color: var(--status-risk); background: rgba(239, 68, 68, 0.11); }
 
+/* Buttons & segmented controls */
 .stButton > button,
 button[data-testid="stBaseButton-primary"],
 button[data-testid="stBaseButton-secondary"],
 div[data-testid="stDownloadButton"] > button {
   width: 100%;
   font-family: 'Inter', sans-serif;
-  font-size: 0.85rem;
+  font-size: 0.84rem;
   font-weight: 600;
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
   background: var(--bg-elevated);
   color: var(--text-primary);
-  padding: 0.55rem 1rem;
+  padding: 0.52rem 0.9rem;
   box-shadow: none;
   transition: background 120ms ease, border-color 120ms ease, color 120ms ease;
 }
@@ -445,82 +453,36 @@ button[data-testid="stBaseButton-primary"]:disabled {
   opacity: 0.6;
 }
 
-div[data-testid="stNumberInput"] input {
-  font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 0.86rem;
-  color: var(--text-primary);
-  background: var(--bg-elevated);
-  border-radius: 8px;
-}
-
-div[data-testid="stNumberInput"] > div,
-div[data-testid="stNumberInput"] div[data-baseweb="input"] {
+div[data-testid="stSegmentedControl"] {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
+  padding: 3px;
 }
 
-div[data-testid="stNumberInput"] button {
-  background: var(--bg-elevated);
-  border-color: var(--border-subtle);
-  color: var(--text-muted);
-}
-
-div[data-testid="stNumberInput"] button:hover {
-  background: var(--bg-elevated);
-  color: var(--action-primary);
-}
-
-div[data-testid="stNumberInput"] label p,
+div[data-testid="stSlider"] label p,
 div[data-testid="stToggle"] label p,
-div[data-testid="stSelectbox"] label p,
-div[data-testid="stSlider"] label p {
-  font-size: 0.76rem;
+div[data-testid="stSelectbox"] label p {
+  font-size: 0.80rem;
   font-weight: 500;
-  color: var(--text-muted);
-  letter-spacing: 0.01em;
+  color: var(--text-primary);
 }
 
 div[data-testid="stSelectbox"] div[data-baseweb="select"] > div {
   background: var(--bg-elevated);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
   font-size: 0.84rem;
   color: var(--text-primary);
 }
 
-div[data-testid="stSelectbox"] svg { color: var(--text-muted); }
-
-div[data-testid="stTabs"] button[data-baseweb="tab"] {
-  font-family: 'Inter', sans-serif;
-  font-size: 0.80rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  background: transparent;
-  border-radius: 8px 8px 0 0;
-}
-
-div[data-testid="stTabs"] button[data-baseweb="tab"][aria-selected="true"] {
-  color: var(--text-primary);
-  background: var(--bg-elevated);
-}
-
-div[data-testid="stTabs"] div[data-baseweb="tab-highlight"] {
-  background: var(--action-primary);
-  height: 2px;
-}
-
-div[data-testid="stTabs"] div[data-baseweb="tab-border"] {
-  background: var(--border-subtle);
-}
-
+/* Verdict card */
 .verdict-card {
   background: var(--bg-surface);
   border: 1px solid var(--border-subtle);
   border-radius: 8px;
-  padding: 22px 24px;
-  margin-bottom: 16px;
+  padding: 20px 24px;
+  margin-bottom: 14px;
 }
 
 .verdict-top {
@@ -543,7 +505,7 @@ div[data-testid="stTabs"] div[data-baseweb="tab-border"] {
   border-radius: 8px;
   font-size: 0.76rem;
   font-weight: 700;
-  letter-spacing: 0.09em;
+  letter-spacing: 0.08em;
   border: 1px solid currentColor;
 }
 
@@ -554,20 +516,20 @@ div[data-testid="stTabs"] div[data-baseweb="tab-border"] {
 
 .verdict-probability {
   font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 3.1rem;
+  font-size: 3.0rem;
   font-weight: 700;
   line-height: 1.05;
   letter-spacing: -0.02em;
   color: var(--text-primary);
-  margin: 12px 0 2px;
+  margin: 10px 0 4px;
 }
 
-.verdict-probability.idle { color: var(--text-muted); font-size: 2.2rem; }
+.verdict-probability.idle { color: var(--text-muted); font-size: 2.0rem; }
 
 .verdict-caption {
-  font-size: 0.8rem;
+  font-size: 0.84rem;
   color: var(--text-muted);
-  margin-bottom: 16px;
+  margin-bottom: 14px;
 }
 
 .risk-bar {
@@ -598,29 +560,23 @@ div[data-testid="stTabs"] div[data-baseweb="tab-border"] {
   display: flex;
   flex-wrap: wrap;
   gap: 22px;
-  margin-top: 16px;
-  padding-top: 14px;
+  margin-top: 14px;
+  padding-top: 12px;
   border-top: 1px solid var(--border-subtle);
 }
 
 .verdict-meta-item .k {
   font-size: 0.68rem;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--text-muted);
 }
 
 .verdict-meta-item .v {
   font-family: 'JetBrains Mono', ui-monospace, monospace;
-  font-size: 0.86rem;
+  font-size: 0.84rem;
   color: var(--text-primary);
   margin-top: 2px;
-}
-
-div[data-testid="stDataFrame"] {
-  border: 1px solid var(--border-subtle);
-  border-radius: 8px;
-  font-family: 'JetBrains Mono', ui-monospace, monospace;
 }
 
 .alert {
@@ -635,19 +591,9 @@ div[data-testid="stDataFrame"] {
   margin-bottom: 14px;
 }
 
-.alert-danger {
-  color: var(--status-risk);
-  border-color: var(--status-risk);
-  background: rgba(239, 68, 68, 0.08);
-}
-
-.alert-warn {
-  color: var(--status-warn);
-  border-color: var(--status-warn);
-  background: rgba(245, 158, 11, 0.08);
-}
-
-.alert-title { font-weight: 700; letter-spacing: 0.02em; }
+.alert-danger { color: var(--status-risk); border-color: var(--status-risk); background: rgba(239, 68, 68, 0.08); }
+.alert-warn { color: var(--status-warn); border-color: var(--status-warn); background: rgba(245, 158, 11, 0.08); }
+.alert-title { font-weight: 700; }
 .alert-body { color: var(--text-primary); }
 
 .asset-missing {
@@ -656,7 +602,7 @@ div[data-testid="stDataFrame"] {
   border-radius: 8px;
   background: var(--bg-elevated);
   color: var(--text-muted);
-  font-size: 0.8rem;
+  font-size: 0.82rem;
   line-height: 1.6;
 }
 .asset-missing b { color: var(--text-primary); }
@@ -666,12 +612,6 @@ div[data-testid="stDataFrame"] {
   color: var(--action-primary);
 }
 
-.section-caption {
-  font-size: 0.76rem;
-  color: var(--text-muted);
-  margin: 2px 0 12px;
-}
-
 div[data-testid="stImage"] img {
   border-radius: 8px;
   border: 1px solid var(--border-subtle);
@@ -679,7 +619,7 @@ div[data-testid="stImage"] img {
 
 div[data-testid="stCaptionContainer"], div[data-testid="stCaptionContainer"] p {
   color: var(--text-muted);
-  font-size: 0.74rem;
+  font-size: 0.76rem;
 }
 
 hr { border-color: var(--border-subtle); }
@@ -721,8 +661,6 @@ def load_cohort_df() -> pd.DataFrame | None:
 
 @st.cache_resource(show_spinner=False)
 def load_held_out_diagnostics():
-    """Train held-out benchmark split once for interactive diagnostic plots."""
-
     X_train, X_test, y_train, y_test, _ = load_and_split_data()
     trainers = {
         "LogisticRegression": train_lr,
@@ -739,12 +677,12 @@ def model_label(pipeline) -> str:
 
 
 # ---------------------------------------------------------------------------
-# Clinical biomarker flagging (Tier 2.2)
+# Clinical biomarker status helpers
 # ---------------------------------------------------------------------------
 
 
 def classify_biomarker_status(field: str, value: float | int | None) -> tuple[str, str]:
-    """Return (status_label, css_class) independent of ML prediction."""
+    """Return (internal_status_label, css_class) independent of ML prediction."""
 
     if value is None:
         return "", ""
@@ -771,7 +709,6 @@ def classify_biomarker_status(field: str, value: float | int | None) -> tuple[st
             return "ELEVATED", "warn"
         return "NORMAL RANGE", "safe"
 
-    # Both sides
     if ("critical_low" in spec and val < float(spec["critical_low"])) or (
         "critical_high" in spec and val > float(spec["critical_high"])
     ):
@@ -786,7 +723,7 @@ def compute_all_biomarker_flags(values: dict) -> dict[str, str]:
     for field, val in values.items():
         label, _ = classify_biomarker_status(field, val)
         if label:
-            flags[field] = label
+            flags[field] = FRIENDLY_FLAG_LABELS.get(label, label)
     return flags
 
 
@@ -803,7 +740,10 @@ def initialize_session_state() -> None:
     st.session_state.setdefault("form_issues", [])
     st.session_state.setdefault("schema_issue", None)
     st.session_state.setdefault("assessment_history", [])
-    st.session_state.setdefault("live_what_if", False)
+    st.session_state.setdefault("live_what_if", True)
+    st.session_state.setdefault("intake_step", "1. Health History")
+    st.session_state.setdefault("output_view", "Risk Summary")
+    st.session_state.setdefault("accuracy_chart", "Accuracy Table")
 
 
 def apply_preset(preset: dict) -> None:
@@ -811,6 +751,10 @@ def apply_preset(preset: dict) -> None:
         st.session_state[field] = value
     st.session_state["form_issues"] = []
     st.session_state["schema_issue"] = None
+
+
+def set_intake_step(step_name: str) -> None:
+    st.session_state["intake_step"] = step_name
 
 
 def collect_inputs() -> dict:
@@ -828,7 +772,7 @@ def validate_inputs(values: dict) -> list[str]:
 
         if raw is None:
             issues.append(
-                f"{label}: no value supplied. Enter a reading between "
+                f"{label}: no value entered. Please provide a value between "
                 f"{spec['min']} and {spec['max']} {spec['unit']}".rstrip()
             )
             continue
@@ -836,7 +780,7 @@ def validate_inputs(values: dict) -> list[str]:
         try:
             value = float(raw)
         except (TypeError, ValueError):
-            issues.append(f"{label}: '{raw}' is not a numeric clinical value.")
+            issues.append(f"{label}: '{raw}' is not a valid number.")
             continue
 
         if not math.isfinite(value):
@@ -845,13 +789,13 @@ def validate_inputs(values: dict) -> list[str]:
 
         if spec["kind"] in {"binary", "select"}:
             if value not in (0.0, 1.0):
-                issues.append(f"{label}: expected 0 or 1, received {value:g}.")
+                issues.append(f"{label}: expected 0 or 1, got {value:g}.")
             continue
 
         if value < spec["min"] or value > spec["max"]:
             unit = f" {spec['unit']}" if spec["unit"] else ""
             issues.append(
-                f"{label}: {value:g}{unit} is outside the physiological bound "
+                f"{label}: {value:g}{unit} is outside the valid range "
                 f"({spec['min']:g}–{spec['max']:g}{unit})."
             )
     return issues
@@ -902,26 +846,24 @@ def risk_tier(probability: float) -> tuple[str, str, str]:
 
 def render_header(pipeline, metadata: dict) -> None:
     if pipeline is not None:
-        cal_tag = "Calibrated" if metadata.get("calibrated") else "Uncalibrated"
-        indicator = (
-            '<span class="model-dot"></span>'
-            f"{model_label(pipeline)} ({cal_tag}) &middot; heart_failure_pipeline.joblib"
-        )
+        indicator = '<span class="model-dot"></span>Model Ready'
+        if metadata.get("calibrated"):
+            indicator += " · Calibrated"
     else:
-        indicator = '<span class="model-dot offline"></span>artifact unavailable'
+        indicator = '<span class="model-dot offline"></span>Model Not Loaded'
 
     st.markdown(
         f"""
 <div class="app-header">
   <div>
-    <div class="app-title">Medical Clinical Diagnostic Pipeline</div>
+    <div class="app-title">Heart Health Risk Checker</div>
     <div class="app-subtitle">
-      Heart failure mortality risk engine &middot; Calibrated DEATH_EVENT probability, local risk drivers &amp; cohort benchmarking
+      Estimates heart-event risk from 12 everyday health &amp; lab measurements
     </div>
   </div>
   <div class="header-right">
     <span class="disclaimer-badge">
-      Decision-support prototype — not for standalone clinical diagnosis
+      For research &amp; educational support — not a replacement for a doctor
     </span>
     <span class="model-indicator">{indicator}</span>
   </div>
@@ -939,25 +881,34 @@ def card_heading(title: str, hint: str = "") -> None:
     )
 
 
-def render_number_input(field: str, show_flag: bool = False) -> None:
+def render_slider_field(field: str, show_flag: bool = True) -> None:
+    """Smooth slide control with plain-English health range badge."""
+
     spec = FIELD_SPECS[field]
-    st.number_input(
-        f"{spec['label']} ({spec['unit']})" if spec["unit"] else spec["label"],
+    unit = f" ({spec['unit']})" if spec["unit"] else ""
+    cur_val = st.session_state.get(field, spec["default"])
+
+    if show_flag:
+        raw_flag, css_cls = classify_biomarker_status(field, cur_val)
+        friendly = FRIENDLY_FLAG_LABELS.get(raw_flag, raw_flag)
+        badge_html = (
+            f'<span class="bio-flag {css_cls}">{friendly}</span>'
+            if friendly
+            else ""
+        )
+    else:
+        badge_html = ""
+
+    st.slider(
+        f"{spec['label']}{unit}",
         min_value=spec["min"],
         max_value=spec["max"],
         step=spec.get("step", 1),
         key=field,
-        value=None,
         help=spec.get("help"),
-        format="%.1f" if spec["kind"] == "float" else "%d",
     )
-    if show_flag:
-        label, css_cls = classify_biomarker_status(field, st.session_state.get(field))
-        if label:
-            st.markdown(
-                f'<span class="bio-flag {css_cls}">{label}</span>',
-                unsafe_allow_html=True,
-            )
+    if badge_html:
+        st.markdown(badge_html, unsafe_allow_html=True)
 
 
 def render_binary_toggle(field: str) -> None:
@@ -971,7 +922,7 @@ def render_sex_select(field: str) -> None:
         spec["label"],
         options=[0, 1],
         key=field,
-        format_func=lambda value: "Female (0)" if value == 0 else "Male (1)",
+        format_func=lambda value: "Female" if value == 0 else "Male",
         help=spec.get("help"),
     )
 
@@ -1001,8 +952,7 @@ def render_figure(filename: str, caption: str) -> bool:
         return True
     render_missing_asset(
         f"<b>{filename} has not been generated yet.</b><br>"
-        f"Run <code>python data/exploratory_analysis.py</code> from the project root "
-        f"to create <code>reports/figures/{filename}</code>."
+        f"Run <code>python data/exploratory_analysis.py</code> to create it."
     )
     return False
 
@@ -1014,33 +964,9 @@ def render_report_figure(filename: str, caption: str, script: str) -> bool:
         return True
     render_missing_asset(
         f"<b>{filename} has not been generated yet.</b><br>"
-        f"Run <code>python {script}</code> from the project root to create "
-        f"<code>reports/{filename}</code>."
+        f"Run <code>python {script}</code> to create it."
     )
     return False
-
-
-def render_csv_table(path: Path, script: str, script_hint: str, height: int = 220) -> bool:
-    if not path.exists():
-        render_missing_asset(
-            f"<b>{path.name} has not been generated yet.</b><br>"
-            f"Run <code>python {script}</code> from the project root to create "
-            f"<code>reports/{path.name}</code>."
-        )
-        return False
-
-    try:
-        table = pd.read_csv(path)
-    except Exception as exc:
-        render_missing_asset(
-            f"<b>{path.name} could not be read ({exc}).</b><br>"
-            f"Regenerate it with <code>python {script}</code>."
-        )
-        return False
-
-    st.dataframe(table, hide_index=True, width="stretch", height=height)
-    st.caption(script_hint)
-    return True
 
 
 def render_verdict(assessment: dict | None, metadata: dict) -> None:
@@ -1049,17 +975,17 @@ def render_verdict(assessment: dict | None, metadata: dict) -> None:
             """
 <div class="verdict-card">
   <div class="verdict-top">
-    <div class="verdict-eyebrow">Mortality risk verdict</div>
-    <span class="risk-badge idle">AWAITING ASSESSMENT</span>
+    <div class="verdict-eyebrow">Risk Assessment Result</div>
+    <span class="risk-badge idle">READY TO CHECK</span>
   </div>
   <div class="verdict-probability idle">--.-%</div>
   <div class="verdict-caption">
-    Complete the patient intake form and run the diagnostic assessment (or enable
-    Live What-If Mode) to generate a calibrated mortality probability.
+    Adjust the sliders on the left or pick a sample profile, then click
+    <b>Check Patient Risk</b>.
   </div>
   <div class="risk-bar"><div class="risk-fill" style="width:0%;"></div></div>
   <div class="risk-scale">
-    <span>0%</span><span>35% low</span><span>65% high</span><span>100%</span>
+    <span>0% (Low)</span><span>35% Moderate</span><span>65% High</span><span>100%</span>
   </div>
 </div>
 """,
@@ -1071,50 +997,47 @@ def render_verdict(assessment: dict | None, metadata: dict) -> None:
     tier, css_class, color = risk_tier(probability)
     percentage = probability * 100
 
+    if probability < MODERATE_RISK_THRESHOLD:
+        summary_line = "Low estimated risk — measurements look close to typical healthy ranges."
+    elif probability <= HIGH_RISK_THRESHOLD:
+        summary_line = "Moderate estimated risk — some values are outside healthy ranges and worth closer review."
+    else:
+        summary_line = "High estimated risk — multiple readings suggest elevated concern requiring clinical attention."
+
     youden_t = metadata.get("youden_threshold")
-    youden_str = f"{youden_t * 100:.1f}%" if youden_t is not None else "50.0%"
-    youden_call = (
-        "POSITIVE (>= Youden)"
+    cutoff_str = f"{youden_t * 100:.1f}%" if youden_t is not None else "50.0%"
+    cutoff_call = (
+        "Needs Attention"
         if youden_t is not None and probability >= youden_t
-        else "NEGATIVE (< Youden)"
+        else "Within Typical Range"
     )
 
     st.markdown(
         f"""
 <div class="verdict-card">
   <div class="verdict-top">
-    <div class="verdict-eyebrow">Mortality risk verdict</div>
+    <div class="verdict-eyebrow">Risk Assessment Result</div>
     <span class="risk-badge {css_class}">{tier}</span>
   </div>
   <div class="verdict-probability">{percentage:.1f}%</div>
-  <div class="verdict-caption">
-    Calibrated probability of death during follow-up (DEATH_EVENT = 1)
-  </div>
+  <div class="verdict-caption">{summary_line}</div>
   <div class="risk-bar">
     <div class="risk-fill" style="width:{min(max(percentage, 0.0), 100.0):.1f}%; background:{color};"></div>
   </div>
   <div class="risk-scale">
-    <span>0%</span><span>35% low</span><span>65% high</span><span>100%</span>
+    <span>0% (Low)</span><span>35% Moderate</span><span>65% High</span><span>100%</span>
   </div>
   <div class="verdict-meta">
     <div class="verdict-meta-item">
-      <div class="k">Probability</div>
-      <div class="v">{probability:.4f}</div>
+      <div class="k">Screening Alert</div>
+      <div class="v">{cutoff_call} ({cutoff_str})</div>
     </div>
     <div class="verdict-meta-item">
-      <div class="k">Risk tier</div>
+      <div class="k">Risk Level</div>
       <div class="v">{tier}</div>
     </div>
     <div class="verdict-meta-item">
-      <div class="k">Youden ({youden_str})</div>
-      <div class="v">{youden_call}</div>
-    </div>
-    <div class="verdict-meta-item">
-      <div class="k">Model</div>
-      <div class="v">{assessment["model"]}</div>
-    </div>
-    <div class="verdict-meta-item">
-      <div class="k">Assessed</div>
+      <div class="k">Updated At</div>
       <div class="v">{assessment["assessed_at"]}</div>
     </div>
   </div>
@@ -1125,161 +1048,179 @@ def render_verdict(assessment: dict | None, metadata: dict) -> None:
 
 
 # ---------------------------------------------------------------------------
-# Tabs
+# Focused Right-Column Views (only 1 active at a time)
 # ---------------------------------------------------------------------------
 
 
-def render_risk_drivers_tab(assessment: dict | None, explanation: dict | None) -> None:
+def render_risk_summary_view(assessment: dict | None, explanation: dict | None) -> None:
     if assessment is not None and explanation is not None:
         st.plotly_chart(
             build_local_explanation_figure(explanation),
             use_container_width=True,
         )
         st.caption(
-            "Positive bars (red) push this patient's predicted mortality probability higher; "
-            "negative bars (green) reduce predicted risk relative to the cohort baseline."
-        )
-        st.divider()
-
-    if FEATURE_IMPORTANCE_CSV.exists():
-        fi_df = pd.read_csv(FEATURE_IMPORTANCE_CSV)
-        st.plotly_chart(build_feature_importance_figure(fi_df), use_container_width=True)
-        render_csv_table(
-            FEATURE_IMPORTANCE_CSV,
-            "src/create_model_report.py",
-            "Global normalized importance — generated by python src/create_model_report.py",
-            height=300,
+            "Red bars show measurements that pushed the risk score higher; "
+            "green bars show protective measurements that lowered the risk score."
         )
     else:
-        render_report_figure(
-            "feature_importance.png",
-            "Normalized feature importance of the selected model",
-            "src/generate_evaluation_plots.py",
-        )
+        st.info("Run an assessment to see which health factors drove this patient's score.")
+
+    with st.expander("See Overall Most Important Health Factors (All Patients)"):
+        if FEATURE_IMPORTANCE_CSV.exists():
+            fi_df = pd.read_csv(FEATURE_IMPORTANCE_CSV)
+            st.plotly_chart(build_feature_importance_figure(fi_df), use_container_width=True)
+        else:
+            render_report_figure(
+                "feature_importance.png",
+                "Overall importance of each health measurement",
+                "src/generate_evaluation_plots.py",
+            )
 
 
-def render_performance_tab(metadata: dict) -> None:
-    render_csv_table(
-        MODEL_COMPARISON_CSV,
-        "src/create_model_report.py",
-        "Held-out test metrics (80/20 stratified split, seed 42) — ROC-AUC and recall drive selection.",
-        height=185,
-    )
-
-    if EVAL_SUMMARY_JSON.exists():
-        try:
-            with EVAL_SUMMARY_JSON.open("r", encoding="utf-8") as handle:
-                summary = json.load(handle)
-            ext_df = pd.DataFrame(summary.get("models", []))
-            if not ext_df.empty:
-                with st.expander("Extended Clinical Metrics (PR-AUC, Brier Score & Optimal Thresholds)"):
-                    st.dataframe(ext_df, hide_index=True, use_container_width=True)
-        except Exception:
-            pass
-
-    interactive_mode = st.toggle("Interactive Plotly Diagnostics", value=True, key="plotly_diag_toggle")
-
-    if interactive_mode:
-        try:
-            X_train, X_test, y_train, y_test, fitted = load_held_out_diagnostics()
-            selected_name = metadata.get("selected_architecture", "RandomForest")
-            if selected_name not in fitted:
-                selected_name = "RandomForest"
-            sel_pipe = fitted[selected_name]
-            y_pred = sel_pipe.predict(X_test)
-            y_proba_raw = sel_pipe.predict_proba(X_test)[:, 1]
-
-            from src.calibration import build_calibrated_pipeline
-
-            cal_pipe = build_calibrated_pipeline(sel_pipe, X_train, y_train)
-            y_proba_cal = cal_pipe.predict_proba(X_test)[:, 1]
-
-            c1, c2 = st.columns(2, gap="medium")
-            with c1:
-                st.plotly_chart(build_roc_plotly(y_test, y_proba_raw, selected_name), use_container_width=True)
-                st.plotly_chart(build_calibration_plotly(y_test, y_proba_raw, y_proba_cal), use_container_width=True)
-            with c2:
-                st.plotly_chart(build_pr_plotly(y_test, y_proba_raw, selected_name), use_container_width=True)
-                st.plotly_chart(build_confusion_plotly(y_test, y_pred), use_container_width=True)
-
-            st.plotly_chart(build_learning_curve_plotly(sel_pipe, X_train, y_train), use_container_width=True)
-            return
-        except Exception as exc:
-            st.caption(f"Interactive diagnostics fallback to static figures ({exc}).")
-
-    left, right = st.columns(2, gap="medium")
-    with left:
-        render_report_figure("roc_curve.png", "ROC curve of the selected model", "src/generate_evaluation_plots.py")
-        render_report_figure("calibration_curve.png", "Calibration reliability curve", "src/generate_evaluation_plots.py")
-    with right:
-        render_report_figure("confusion_matrix.png", "Confusion matrix on the held-out test split", "src/generate_evaluation_plots.py")
-        render_report_figure("precision_recall_curve.png", "Precision-Recall curve", "src/generate_evaluation_plots.py")
-    render_report_figure("learning_curve.png", "Learning curve (5-fold CV ROC-AUC)", "src/generate_evaluation_plots.py")
-
-
-def render_cohort_benchmark_tab(values: dict) -> None:
+def render_compare_patients_view(values: dict) -> None:
     cohort_df = load_cohort_df()
     if cohort_df is None:
-        render_missing_asset(
-            "<b>Cohort dataset could not be loaded.</b><br>"
-            "Ensure <code>data/Heart_failure_clinical_records_dataset.csv</code> exists."
-        )
+        render_missing_asset("Cohort dataset not found in `data/`.")
         return
 
-    benchmark_features = [
-        "ejection_fraction",
-        "serum_creatinine",
-        "serum_sodium",
-        "age",
-        "time",
-        "creatinine_phosphokinase",
-        "platelets",
-    ]
+    friendly_options = {
+        "ejection_fraction": "Heart Pumping Strength (%)",
+        "serum_creatinine": "Kidney Health Marker (mg/dL)",
+        "serum_sodium": "Blood Sodium Level (mEq/L)",
+        "age": "Patient Age (years)",
+        "time": "Check-up Period (days)",
+        "creatinine_phosphokinase": "Heart & Muscle Enzyme (mcg/L)",
+        "platelets": "Blood Platelets (kiloplatelets/mL)",
+    }
+
     selected_feat = st.selectbox(
-        "Select biomarker to benchmark against the 299-patient cohort",
-        options=benchmark_features,
-        index=0,
+        "Choose a health measurement to compare against 299 past patients",
+        options=list(friendly_options.keys()),
+        format_func=lambda k: friendly_options[k],
         key="cohort_bench_feature",
     )
-    patient_val = values.get(selected_feat)
-    if patient_val is None:
-        patient_val = FIELD_SPECS[selected_feat]["default"]
+    patient_val = float(values.get(selected_feat, FIELD_SPECS[selected_feat]["default"]))
 
     st.plotly_chart(
-        build_cohort_benchmark_figure(cohort_df, selected_feat, float(patient_val)),
+        build_cohort_benchmark_figure(cohort_df, selected_feat, patient_val),
         use_container_width=True,
     )
 
     surv_med = float(cohort_df[cohort_df["DEATH_EVENT"] == 0][selected_feat].median())
     dec_med = float(cohort_df[cohort_df["DEATH_EVENT"] == 1][selected_feat].median())
     m1, m2, m3 = st.columns(3)
-    m1.metric("Current Patient", f"{float(patient_val):g}")
-    m2.metric("Survived Median", f"{surv_med:g}")
-    m3.metric("Deceased Median", f"{dec_med:g}")
+    m1.metric("This Patient", f"{patient_val:g}")
+    m2.metric("Typical Recovered Patient", f"{surv_med:g}")
+    m3.metric("Typical Higher-Risk Patient", f"{dec_med:g}")
 
 
-def render_eda_tab() -> None:
-    st.markdown(
-        '<div class="section-caption">'
-        "Deterministic cohort visuals generated by <code>data/exploratory_analysis.py</code>."
-        "</div>",
-        unsafe_allow_html=True,
+def render_model_accuracy_view(metadata: dict) -> None:
+    chart_choice = st.segmented_control(
+        "Select view",
+        options=[
+            "Accuracy Table",
+            "Separation (ROC)",
+            "Alert Precision",
+            "Reliability Check",
+            "Confusion Matrix",
+            "Sample Size Curve",
+        ],
+        default="Accuracy Table",
+        key="accuracy_chart",
+        label_visibility="collapsed",
     )
 
-    columns = st.columns(2, gap="medium")
-    for index, (filename, caption) in enumerate(EDA_FIGURES):
-        with columns[index % 2]:
-            render_figure(filename, caption)
+    if chart_choice == "Accuracy Table":
+        if MODEL_COMPARISON_CSV.exists():
+            df = pd.read_csv(MODEL_COMPARISON_CSV).rename(
+                columns={
+                    "model_name": "Method",
+                    "accuracy": "Overall Accuracy",
+                    "precision": "Alert Accuracy",
+                    "recall": "High-Risk Detection",
+                    "f1_score": "Balance Score (F1)",
+                    "roc_auc": "Risk Separation (AUC)",
+                }
+            )
+            st.dataframe(df, hide_index=True, use_container_width=True)
+            st.caption(
+                "Four models were tested on unseen patients. The winning model prioritizes catching high-risk patients reliably."
+            )
+        else:
+            render_missing_asset("Run `python src/create_model_report.py` to generate model comparison metrics.")
+        return
+
+    try:
+        X_train, X_test, y_train, y_test, fitted = load_held_out_diagnostics()
+        selected_name = metadata.get("selected_architecture", "RandomForest")
+        if selected_name not in fitted:
+            selected_name = "RandomForest"
+        sel_pipe = fitted[selected_name]
+        y_pred = sel_pipe.predict(X_test)
+        y_proba_raw = sel_pipe.predict_proba(X_test)[:, 1]
+
+        if chart_choice == "Separation (ROC)":
+            st.plotly_chart(build_roc_plotly(y_test, y_proba_raw, selected_name), use_container_width=True)
+            st.caption("Closer to the top-left corner means better separation between low-risk and high-risk patients.")
+        elif chart_choice == "Alert Precision":
+            st.plotly_chart(build_pr_plotly(y_test, y_proba_raw, selected_name), use_container_width=True)
+            st.caption("Shows how reliable high-risk alerts stay as we try to catch more at-risk patients.")
+        elif chart_choice == "Reliability Check":
+            from src.calibration import build_calibrated_pipeline
+
+            cal_pipe = build_calibrated_pipeline(sel_pipe, X_train, y_train)
+            y_proba_cal = cal_pipe.predict_proba(X_test)[:, 1]
+            st.plotly_chart(build_calibration_plotly(y_test, y_proba_raw, y_proba_cal), use_container_width=True)
+            st.caption("Closer to the dotted diagonal line means a predicted '40% risk' genuinely corresponds to ~40% observed rate.")
+        elif chart_choice == "Confusion Matrix":
+            st.plotly_chart(build_confusion_plotly(y_test, y_pred), use_container_width=True)
+            st.caption("Counts of correct vs missed predictions on the 60 held-out test patients.")
+        elif chart_choice == "Sample Size Curve":
+            st.plotly_chart(build_learning_curve_plotly(sel_pipe, X_train, y_train), use_container_width=True)
+            st.caption("Shows how model accuracy stabilizes as more patient records are used for training.")
+    except Exception as exc:
+        st.warning(f"Could not render interactive chart: {exc}")
+
+
+def render_data_explorer_view() -> None:
+    choice = st.selectbox(
+        "Pick a patient cohort chart to view",
+        options=list(EDA_FIGURES.keys()),
+        key="eda_chart_select",
+    )
+    render_figure(EDA_FIGURES[choice], choice)
+
+
+def render_history_view() -> None:
+    history = st.session_state.get("assessment_history", [])
+    if not history:
+        st.info("No saved checks yet. Click **Check Patient Risk** to log an assessment here.")
+        return
+
+    hist_df = pd.DataFrame(history)
+    st.dataframe(hist_df, hide_index=True, use_container_width=True)
+    c1, c2 = st.columns(2)
+    with c1:
+        st.download_button(
+            "Download History (CSV)",
+            data=hist_df.to_csv(index=False).encode("utf-8"),
+            file_name="heart_risk_history.csv",
+            mime="text/csv",
+        )
+    with c2:
+        if st.button("Clear History", key="clear_hist_btn"):
+            st.session_state["assessment_history"] = []
+            st.rerun()
 
 
 # ---------------------------------------------------------------------------
-# Sidebar-free main application
+# Main Application
 # ---------------------------------------------------------------------------
 
 
 def main() -> None:
     st.set_page_config(
-        page_title="Medical Clinical Diagnostic Pipeline",
+        page_title="Heart Health Risk Checker",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
@@ -1300,78 +1241,88 @@ def main() -> None:
 
     left_col, right_col = st.columns([2, 3], gap="large")
 
-    # ------------------------------------------------------------ intake form
+    # ------------------------------------------------------------ LEFT: Guided Intake
     with left_col:
-        with st.container(border=True, key="card-demographics"):
-            card_heading(
-                "Demographics & history",
-                "Age, sex, and diagnosed comorbidities.",
+        with st.container(border=True, key="card-intake"):
+            card_heading("Patient Information", "Choose a quick preset or walk through the 3 steps.")
+
+            # Quick presets
+            b1, b2, b3 = st.columns(3, gap="small")
+            with b1:
+                st.button("Healthy Sample", on_click=apply_preset, args=(LOW_RISK_SAMPLE,))
+            with b2:
+                st.button("High-Risk Sample", on_click=apply_preset, args=(HIGH_RISK_SAMPLE,))
+            with b3:
+                st.button("Reset", on_click=apply_preset, args=(DEFAULT_SAMPLE,))
+
+            st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+
+            # Step switcher buttons
+            step_options = ["1. Health History", "2. Lab Results", "3. Check-up Days"]
+            selected_step = st.segmented_control(
+                "Intake Step",
+                options=step_options,
+                key="intake_step",
+                label_visibility="collapsed",
             )
-            row_one, row_two = st.columns(2, gap="small")
-            with row_one:
-                render_number_input("age", show_flag=True)
-                render_binary_toggle("smoking")
-                render_binary_toggle("anaemia")
-            with row_two:
+            if selected_step is None:
+                selected_step = step_options[0]
+
+            st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
+            if selected_step == "1. Health History":
+                render_slider_field("age", show_flag=True)
                 render_sex_select("sex")
-                render_binary_toggle("diabetes")
-                render_binary_toggle("high_blood_pressure")
+                c_a, c_b = st.columns(2)
+                with c_a:
+                    render_binary_toggle("smoking")
+                    render_binary_toggle("anaemia")
+                with c_b:
+                    render_binary_toggle("diabetes")
+                    render_binary_toggle("high_blood_pressure")
 
-    with left_col:
-        with st.container(border=True, key="card-biomarkers"):
-            card_heading(
-                "Cardiac & blood biomarkers",
-                "Physiological bounds enforced + clinical abnormality flags.",
+                st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
+                st.button(
+                    "Next: Lab Results →",
+                    on_click=set_intake_step,
+                    args=("2. Lab Results",),
+                )
+
+            elif selected_step == "2. Lab Results":
+                render_slider_field("ejection_fraction", show_flag=True)
+                render_slider_field("serum_creatinine", show_flag=True)
+                render_slider_field("serum_sodium", show_flag=True)
+                render_slider_field("creatinine_phosphokinase", show_flag=True)
+                render_slider_field("platelets", show_flag=True)
+
+                nav1, nav2 = st.columns(2, gap="small")
+                with nav1:
+                    st.button("← Back", on_click=set_intake_step, args=("1. Health History",))
+                with nav2:
+                    st.button("Next: Check-up →", on_click=set_intake_step, args=("3. Check-up Days",))
+
+            else:
+                render_slider_field("time", show_flag=False)
+                st.toggle(
+                    "Live Auto-Update (refresh risk immediately as sliders move)",
+                    key="live_what_if",
+                    help="Turn off if you prefer clicking the button manually.",
+                )
+                st.button("← Back to Lab Results", on_click=set_intake_step, args=("2. Lab Results",))
+
+            st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
+            run_clicked = st.button(
+                "Check Patient Risk",
+                type="primary",
+                disabled=pipeline is None,
             )
-            row_three, row_four = st.columns(2, gap="small")
-            with row_three:
-                render_number_input("ejection_fraction", show_flag=True)
-                render_number_input("serum_creatinine", show_flag=True)
-                render_number_input("serum_sodium", show_flag=True)
-            with row_four:
-                render_number_input("creatinine_phosphokinase", show_flag=True)
-                render_number_input("platelets", show_flag=True)
 
-    with left_col:
-        with st.container(border=True, key="card-followup"):
-            card_heading("Follow-up context", "Documented observation window & live exploration.")
-            render_number_input("time")
-            st.toggle(
-                "Live What-If Mode (auto-update verdict on input changes)",
-                key="live_what_if",
-                help="Continuously re-scores risk as biomarkers are adjusted.",
-            )
-
-    with left_col:
-        preset_left, preset_right = st.columns(2, gap="small")
-        with preset_left:
-            st.button(
-                "Load Low-Risk Sample",
-                on_click=apply_preset,
-                args=(LOW_RISK_SAMPLE,),
-            )
-        with preset_right:
-            st.button(
-                "Load High-Risk Sample",
-                on_click=apply_preset,
-                args=(HIGH_RISK_SAMPLE,),
-            )
-
-        run_clicked = st.button(
-            "Run Diagnostic Assessment",
-            type="primary",
-            disabled=pipeline is None,
-        )
-
-    # ---------------------------------------------------- validation + scoring
-    with left_col:
         if pipeline is None:
             render_alert(
                 "danger",
-                "Model artifact not found",
-                "Model artifact not found. Run "
-                "<code>python src/save_model.py</code> from the project root to "
-                "train and export the pipeline."
+                "Model file missing",
+                "Run <code>python src/save_model.py</code> from the project root to build the model."
                 + (
                     f"<br><span>Details: {html_escape(load_error)}</span>"
                     if load_error and load_error != "artifact-missing"
@@ -1379,12 +1330,12 @@ def main() -> None:
                 ),
             )
 
+    # ------------------------------------------------------------ Scoring logic
     current_values = collect_inputs()
     should_score = (run_clicked or st.session_state["live_what_if"]) and pipeline is not None
 
     if should_score:
         issues = validate_inputs(current_values)
-
         if issues:
             st.session_state["form_issues"] = issues
             st.session_state["schema_issue"] = None
@@ -1411,7 +1362,6 @@ def main() -> None:
                 except Exception:
                     st.session_state["explanation"] = None
 
-                # Record explicit button-triggered assessments in session log
                 if run_clicked:
                     tier_name, _, _ = risk_tier(probability)
                     history = st.session_state["assessment_history"]
@@ -1419,42 +1369,32 @@ def main() -> None:
                         0,
                         {
                             "Time": assessment["assessed_at"],
-                            "Risk Tier": tier_name,
-                            "Prob (%)": round(probability * 100.0, 1),
+                            "Risk Level": tier_name,
+                            "Risk (%)": round(probability * 100.0, 1),
                             "Age": current_values["age"],
-                            "EF (%)": current_values["ejection_fraction"],
-                            "SCr (mg/dL)": current_values["serum_creatinine"],
-                            "Na (mEq/L)": current_values["serum_sodium"],
-                            "Follow-up (d)": current_values["time"],
+                            "Heart Pump (%)": current_values["ejection_fraction"],
+                            "Kidney (mg/dL)": current_values["serum_creatinine"],
+                            "Sodium (mEq/L)": current_values["serum_sodium"],
+                            "Days": current_values["time"],
                         },
                     )
                     st.session_state["assessment_history"] = history[:25]
 
-    # ------------------------------------------------------------ outputs
+    # ------------------------------------------------------------ RIGHT: Focused Result + View Switcher
     with right_col:
         if st.session_state["form_issues"]:
             fields = "<br>".join(f"• {html_escape(issue)}" for issue in st.session_state["form_issues"])
-            render_alert(
-                "warn",
-                "Input validation blocked inference",
-                fields,
-            )
+            render_alert("warn", "Please check the highlighted values", fields)
 
         schema_issue = st.session_state.get("schema_issue")
         if schema_issue:
             expected = ", ".join(schema_issue.get("expected") or []) or "unknown"
             received = ", ".join(schema_issue.get("received") or []) or "unknown"
-            details = (
-                f"<br>Model error: {html_escape(schema_issue['error'])}"
-                if schema_issue.get("error")
-                else ""
-            )
             render_alert(
                 "danger",
-                "Feature schema drift detected",
-                f"Expected {len(schema_issue.get('expected') or [])} columns in training order: "
-                f"<code>{html_escape(expected)}</code><br>"
-                f"Received: <code>{html_escape(received)}</code>{details}",
+                "Input format mismatch",
+                f"Expected: <code>{html_escape(expected)}</code><br>"
+                f"Received: <code>{html_escape(received)}</code>",
             )
 
         assessment = st.session_state["assessment"]
@@ -1462,64 +1402,53 @@ def main() -> None:
         render_verdict(assessment, metadata)
 
         if assessment is not None:
-            if assessment.get("inputs") != current_values and not st.session_state["live_what_if"]:
-                st.caption(
-                    "Form values changed since this assessment — rerun the diagnostic "
-                    "assessment or enable Live What-If Mode to refresh the verdict."
-                )
-
             pdf_bytes = generate_patient_pdf_bytes(
                 assessment=assessment,
                 explanation=explanation,
                 biomarker_flags=compute_all_biomarker_flags(assessment["inputs"]),
             )
             st.download_button(
-                label="Download Patient Clinical Report (PDF)",
+                label="Download Patient Summary Report (PDF)",
                 data=pdf_bytes,
-                file_name=f"heart_failure_risk_report_{assessment['assessed_at'].replace(':', '')}.pdf",
+                file_name=f"heart_risk_summary_{assessment['assessed_at'].replace(':', '')}.pdf",
                 mime="application/pdf",
             )
 
-        with st.container(border=True, key="card-transparency"):
-            tab_drivers, tab_performance, tab_cohort, tab_eda = st.tabs(
-                [
-                    "Key Risk Drivers",
-                    "Model Performance",
-                    "Cohort Benchmark",
-                    "Clinical Dataset EDA",
-                ]
-            )
-            with tab_drivers:
-                render_risk_drivers_tab(assessment, explanation)
-            with tab_performance:
-                render_performance_tab(metadata)
-            with tab_cohort:
-                render_cohort_benchmark_tab(current_values)
-            with tab_eda:
-                render_eda_tab()
+        st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
-        history = st.session_state.get("assessment_history", [])
-        if history:
-            with st.expander(f"In-Session Assessment History ({len(history)} records)"):
-                hist_df = pd.DataFrame(history)
-                st.dataframe(hist_df, hide_index=True, use_container_width=True)
-                c_dl, c_clr = st.columns(2)
-                with c_dl:
-                    st.download_button(
-                        "Export History (CSV)",
-                        data=hist_df.to_csv(index=False).encode("utf-8"),
-                        file_name="session_assessment_history.csv",
-                        mime="text/csv",
-                    )
-                with c_clr:
-                    if st.button("Clear Session History", key="clear_hist_btn"):
-                        st.session_state["assessment_history"] = []
-                        st.rerun()
+        with st.container(border=True, key="card-panel"):
+            view_options = [
+                "Risk Summary",
+                "Compare Patients",
+                "Model Accuracy",
+                "Data Charts",
+                "Recent Checks",
+            ]
+            active_view = st.segmented_control(
+                "Panel View",
+                options=view_options,
+                key="output_view",
+                label_visibility="collapsed",
+            )
+            if active_view is None:
+                active_view = "Risk Summary"
+
+            st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
+
+            if active_view == "Risk Summary":
+                render_risk_summary_view(assessment, explanation)
+            elif active_view == "Compare Patients":
+                render_compare_patients_view(current_values)
+            elif active_view == "Model Accuracy":
+                render_model_accuracy_view(metadata)
+            elif active_view == "Data Charts":
+                render_data_explorer_view()
+            else:
+                render_history_view()
 
         st.caption(
-            "Decision-support prototype trained on the 299-record UCI heart failure "
-            "clinical cohort. Outputs are probabilistic and must not replace clinical "
-            "judgement."
+            "Prototype trained on 299 heart failure patient records. "
+            "Predictions estimate statistical risk and should always be reviewed by a qualified clinician."
         )
 
 

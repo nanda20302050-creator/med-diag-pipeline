@@ -66,12 +66,12 @@ def build_local_explanation_figure(explanation: dict) -> go.Figure:
         )
     )
     layout = _base_layout(
-        f"Per-Patient Risk Drivers ({explanation['method']}) | "
-        f"Base {explanation['base_value']*100:.1f}% -> {explanation['predicted_probability']*100:.1f}%",
-        height=390,
+        f"What Moved This Patient's Risk Score | "
+        f"Average {explanation['base_value']*100:.1f}% -> This Patient {explanation['predicted_probability']*100:.1f}%",
+        height=370,
     )
     layout["xaxis"] = dict(
-        title="Risk contribution (percentage points)",
+        title="Risk change (percentage points: left = safer, right = higher risk)",
         zeroline=True,
         zerolinecolor=TEXT_MUTED,
         gridcolor=BORDER_SUBTLE,
@@ -95,7 +95,7 @@ def build_cohort_benchmark_figure(
     fig.add_trace(
         go.Histogram(
             x=survived,
-            name="Survived (0)",
+            name="Patients Who Recovered",
             marker_color=STATUS_SAFE,
             opacity=0.55,
             nbinsx=24,
@@ -104,7 +104,7 @@ def build_cohort_benchmark_figure(
     fig.add_trace(
         go.Histogram(
             x=deceased,
-            name="Deceased (1)",
+            name="Higher-Risk Outcomes",
             marker_color=STATUS_RISK,
             opacity=0.60,
             nbinsx=24,
@@ -115,15 +115,15 @@ def build_cohort_benchmark_figure(
         line_width=3,
         line_dash="dash",
         line_color=ACTION_PRIMARY,
-        annotation_text=f"Patient: {patient_value:g}",
+        annotation_text=f"This Patient: {patient_value:g}",
         annotation_font_color=TEXT_PRIMARY,
         annotation_bgcolor=BG_ELEVATED,
     )
 
-    layout = _base_layout(f"Cohort Distribution Benchmark: {feature}", height=340)
+    layout = _base_layout(f"How This Patient Compares ({feature})", height=340)
     layout["barmode"] = "overlay"
     layout["xaxis"] = dict(title=feature, gridcolor=BORDER_SUBTLE)
-    layout["yaxis"] = dict(title="Patient count", gridcolor=BORDER_SUBTLE)
+    layout["yaxis"] = dict(title="Number of patients", gridcolor=BORDER_SUBTLE)
     fig.update_layout(**layout)
     return fig
 
