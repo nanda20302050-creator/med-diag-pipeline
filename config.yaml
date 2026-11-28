@@ -1,0 +1,128 @@
+# Central configuration for Medical Clinical Diagnostic Pipeline
+# Locks reproducibility constants, model hyperparameters, risk tiers, and clinical bounds.
+
+project:
+  name: "Medical Clinical Diagnostic Pipeline"
+  random_state: 42
+  test_size: 0.20
+  cv_folds: 5
+  target_column: "DEATH_EVENT"
+  dataset_relative_path: "data/Heart_failure_clinical_records_dataset.csv"
+  model_artifact_path: "models/heart_failure_pipeline.joblib"
+
+features:
+  ordered:
+    - age
+    - anaemia
+    - creatinine_phosphokinase
+    - diabetes
+    - ejection_fraction
+    - high_blood_pressure
+    - platelets
+    - serum_creatinine
+    - serum_sodium
+    - sex
+    - smoking
+    - time
+  numeric:
+    - age
+    - creatinine_phosphokinase
+    - ejection_fraction
+    - platelets
+    - serum_creatinine
+    - serum_sodium
+    - time
+  binary:
+    - anaemia
+    - diabetes
+    - high_blood_pressure
+    - sex
+    - smoking
+
+models:
+  calibration:
+    enabled: true
+    method: "sigmoid"
+    cv: 5
+  logistic_regression:
+    max_iter: 1000
+    C: 1.0
+    class_weight: "balanced"
+  random_forest:
+    n_estimators: 300
+    max_depth: 4
+    min_samples_leaf: 3
+    class_weight: "balanced_subsample"
+  xgboost:
+    n_estimators: 300
+    max_depth: 3
+    learning_rate: 0.05
+    subsample: 0.9
+    colsample_bytree: 0.9
+  stacking:
+    cv: 5
+    final_estimator_C: 1.0
+
+risk_thresholds:
+  moderate: 0.35
+  high: 0.65
+
+clinical_bounds:
+  age: [18.0, 105.0]
+  anaemia: [0, 1]
+  creatinine_phosphokinase: [10, 8000]
+  diabetes: [0, 1]
+  ejection_fraction: [10, 85]
+  high_blood_pressure: [0, 1]
+  platelets: [20000.0, 900000.0]
+  serum_creatinine: [0.3, 12.0]
+  serum_sodium: [110, 155]
+  sex: [0, 1]
+  smoking: [0, 1]
+  time: [1, 300]
+
+clinical_reference_ranges:
+  ejection_fraction:
+    unit: "%"
+    normal_min: 55
+    normal_max: 75
+    critical_low: 30
+    direction: "low_is_bad"
+    label: "Normal >= 55% | Reduced < 40% | Critical < 30%"
+  serum_creatinine:
+    unit: "mg/dL"
+    normal_min: 0.6
+    normal_max: 1.3
+    critical_high: 2.5
+    direction: "high_is_bad"
+    label: "Normal 0.6-1.3 | Elevated > 1.3 | Critical > 2.5"
+  serum_sodium:
+    unit: "mEq/L"
+    normal_min: 135
+    normal_max: 145
+    critical_low: 128
+    critical_high: 150
+    direction: "both"
+    label: "Normal 135-145 | Hyponatremia < 135 | Critical < 128"
+  creatinine_phosphokinase:
+    unit: "mcg/L"
+    normal_min: 20
+    normal_max: 200
+    critical_high: 1000
+    direction: "high_is_bad"
+    label: "Normal 20-200 | Elevated > 200 | Critical > 1000"
+  platelets:
+    unit: "kiloplatelets/mL"
+    normal_min: 150000.0
+    normal_max: 450000.0
+    critical_low: 100000.0
+    critical_high: 600000.0
+    direction: "both"
+    label: "Normal 150k-450k | Borderline < 150k or > 450k"
+  age:
+    unit: "years"
+    normal_min: 18.0
+    normal_max: 65.0
+    critical_high: 80.0
+    direction: "high_is_bad"
+    label: "Elevated clinical risk > 65 | High risk > 80"

@@ -1,0 +1,21 @@
+# Medical Clinical Diagnostic Pipeline — locked core tooling
+# 100% offline: no external APIs, no network calls at runtime.
+
+# Core ML stack
+scikit-learn==1.9.0
+xgboost==3.4.1
+joblib==1.5.3
+scipy==1.18.0
+
+# Data manipulation & config
+pandas==3.0.5
+numpy==2.5.2
+PyYAML==6.0.3
+
+# Visualization
+matplotlib==3.11.2
+seaborn==0.13.2
+plotly==6.9.0
+
+# Clinical web UI
+streamlit==1.61.1

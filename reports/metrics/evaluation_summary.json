@@ -1,0 +1,75 @@
+{
+  "selected_model": "RandomForest",
+  "models": [
+    {
+      "model_name": "LogisticRegression",
+      "accuracy": 0.8,
+      "precision": 0.7333,
+      "recall": 0.5789,
+      "f1_score": 0.6471,
+      "roc_auc": 0.8575,
+      "pr_auc": 0.7476,
+      "brier_score": 0.1421,
+      "youden_threshold": 0.1308,
+      "youden_j": 0.561,
+      "recall_at_youden": 1.0,
+      "precision_at_youden": 0.5135,
+      "f1_optimal_threshold": 0.7186,
+      "f1_at_optimal": 0.6875
+    },
+    {
+      "model_name": "RandomForest",
+      "accuracy": 0.8333,
+      "precision": 0.8,
+      "recall": 0.6316,
+      "f1_score": 0.7059,
+      "roc_auc": 0.9012,
+      "pr_auc": 0.8156,
+      "brier_score": 0.1255,
+      "youden_threshold": 0.4161,
+      "youden_j": 0.6431,
+      "recall_at_youden": 0.7895,
+      "precision_at_youden": 0.7143,
+      "f1_optimal_threshold": 0.4161,
+      "f1_at_optimal": 0.75
+    },
+    {
+      "model_name": "XGBoost",
+      "accuracy": 0.8333,
+      "precision": 0.8,
+      "recall": 0.6316,
+      "f1_score": 0.7059,
+      "roc_auc": 0.8408,
+      "pr_auc": 0.7461,
+      "brier_score": 0.1476,
+      "youden_threshold": 0.445,
+      "youden_j": 0.611,
+      "recall_at_youden": 0.6842,
+      "precision_at_youden": 0.8125,
+      "f1_optimal_threshold": 0.445,
+      "f1_at_optimal": 0.7429
+    },
+    {
+      "model_name": "StackingEnsemble",
+      "accuracy": 0.8,
+      "precision": 0.7059,
+      "recall": 0.6316,
+      "f1_score": 0.6667,
+      "roc_auc": 0.8793,
+      "pr_auc": 0.7949,
+      "brier_score": 0.1309,
+      "youden_threshold": 0.2339,
+      "youden_j": 0.5982,
+      "recall_at_youden": 0.8421,
+      "precision_at_youden": 0.6154,
+      "f1_optimal_threshold": 0.7191,
+      "f1_at_optimal": 0.7273
+    }
+  ],
+  "winner_calibration": {
+    "brier_uncalibrated": 0.1255,
+    "brier_calibrated": 0.1219,
+    "roc_auc_uncalibrated": 0.9012,
+    "roc_auc_calibrated": 0.905
+  }
+}
