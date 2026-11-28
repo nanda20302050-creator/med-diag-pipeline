@@ -405,23 +405,23 @@ h1, h2, h3, h4, h5, h6, p, span, label, li {
 .bio-flag.warn { color: var(--status-warn); background: rgba(245, 158, 11, 0.10); }
 .bio-flag.risk { color: var(--status-risk); background: rgba(239, 68, 68, 0.11); }
 
-/* Buttons — guaranteed high contrast in all states (default, hover, active, focus) */
+/* Buttons — refined matte dark clinical aesthetic */
 .stButton > button,
 button[data-testid="stBaseButton-secondary"],
 div[data-testid="stDownloadButton"] > button {
   width: 100%;
   font-family: 'Inter', sans-serif;
-  font-size: 0.82rem;
-  font-weight: 600;
+  font-size: 0.81rem;
+  font-weight: 500;
   line-height: 1.25;
   white-space: nowrap;
-  border-radius: 8px;
-  border: 1px solid #2C3A4E !important;
-  background-color: #1A232E !important;
-  color: #E2E8F0 !important;
-  padding: 0.50rem 0.75rem;
+  border-radius: 7px;
+  border: 1px solid #263244 !important;
+  background-color: #161E29 !important;
+  color: #CBD5E1 !important;
+  padding: 0.48rem 0.72rem;
   box-shadow: none !important;
-  transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+  transition: background-color 140ms ease, border-color 140ms ease, color 140ms ease;
 }
 
 .stButton > button:hover,
@@ -430,17 +430,17 @@ button[data-testid="stBaseButton-secondary"]:hover,
 button[data-testid="stBaseButton-secondary"]:focus-visible,
 div[data-testid="stDownloadButton"] > button:hover,
 div[data-testid="stDownloadButton"] > button:focus-visible {
-  background-color: #223042 !important;
-  border-color: #0EA5E9 !important;
-  color: #FFFFFF !important;
+  background-color: #1E293B !important;
+  border-color: #475569 !important;
+  color: #F8FAFC !important;
 }
 
 .stButton > button:active,
 button[data-testid="stBaseButton-secondary"]:active,
 div[data-testid="stDownloadButton"] > button:active {
-  background-color: #15202E !important;
-  border-color: #38BDF8 !important;
-  color: #FFFFFF !important;
+  background-color: #131B26 !important;
+  border-color: #3B82F6 !important;
+  color: #F8FAFC !important;
 }
 
 .stButton > button p,
@@ -449,19 +449,20 @@ div[data-testid="stDownloadButton"] > button p {
   color: inherit !important;
 }
 
+/* Active navigation pills (understated clinical tint, crisp white text) */
 .stButton > button[kind="primary"],
 button[data-testid="stBaseButton-primary"] {
   width: 100%;
   font-family: 'Inter', sans-serif;
-  font-size: 0.82rem;
-  font-weight: 700;
+  font-size: 0.81rem;
+  font-weight: 600;
   line-height: 1.25;
   white-space: nowrap;
-  border-radius: 8px;
-  background-color: #0EA5E9 !important;
-  border: 1px solid #0EA5E9 !important;
-  color: #061019 !important;
-  padding: 0.50rem 0.75rem;
+  border-radius: 7px;
+  background-color: #1B283A !important;
+  border: 1px solid #3B82F6 !important;
+  color: #F8FAFC !important;
+  padding: 0.48rem 0.72rem;
   box-shadow: none !important;
 }
 
@@ -469,26 +470,41 @@ button[data-testid="stBaseButton-primary"] {
 .stButton > button[kind="primary"]:focus-visible,
 button[data-testid="stBaseButton-primary"]:hover,
 button[data-testid="stBaseButton-primary"]:focus-visible {
-  background-color: #38BDF8 !important;
-  border-color: #38BDF8 !important;
-  color: #061019 !important;
-}
-
-.stButton > button[kind="primary"]:active,
-button[data-testid="stBaseButton-primary"]:active {
-  background-color: #0284C7 !important;
-  border-color: #0284C7 !important;
+  background-color: #213249 !important;
+  border-color: #60A5FA !important;
   color: #FFFFFF !important;
 }
 
 .stButton > button[kind="primary"] p,
 button[data-testid="stBaseButton-primary"] p {
   color: inherit !important;
-  font-weight: 700 !important;
+  font-weight: 600 !important;
+}
+
+/* Sole solid primary CTA button */
+.st-key-cta-assess button {
+  background-color: #2563EB !important;
+  border: 1px solid #2563EB !important;
+  color: #FFFFFF !important;
+  font-weight: 600 !important;
+  padding: 0.58rem 0.9rem !important;
+}
+
+.st-key-cta-assess button:hover,
+.st-key-cta-assess button:focus-visible {
+  background-color: #1D4ED8 !important;
+  border-color: #1D4ED8 !important;
+  color: #FFFFFF !important;
+}
+
+.st-key-cta-assess button:active {
+  background-color: #1E40AF !important;
+  border-color: #1E40AF !important;
 }
 
 .stButton > button:disabled,
-button[data-testid="stBaseButton-primary"]:disabled {
+button[data-testid="stBaseButton-primary"]:disabled,
+.st-key-cta-assess button:disabled {
   background-color: var(--bg-elevated) !important;
   border-color: var(--border-subtle) !important;
   color: var(--text-muted) !important;
@@ -780,7 +796,7 @@ def initialize_session_state() -> None:
     st.session_state.setdefault("schema_issue", None)
     st.session_state.setdefault("assessment_history", [])
     st.session_state.setdefault("live_what_if", True)
-    st.session_state.setdefault("intake_step", "1. Health History")
+    st.session_state.setdefault("intake_step", "History")
     st.session_state.setdefault("output_view", "Summary")
     st.session_state.setdefault("accuracy_chart", "Accuracy Table")
 
@@ -1313,7 +1329,7 @@ def main() -> None:
     # ------------------------------------------------------------ LEFT: Guided Intake
     with left_col:
         with st.container(border=True, key="card-intake"):
-            card_heading("Patient Information", "Choose a quick preset or walk through the 3 steps.")
+            card_heading("Patient Information", "Pick a sample profile or enter details across the tabs below.")
 
             # Quick presets (crisp single-line labels)
             b1, b2, b3 = st.columns(3, gap="small")
@@ -1326,25 +1342,13 @@ def main() -> None:
 
             st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
 
-            # Step switcher buttons
-            step_options = ["1. History", "2. Labs", "3. Days"]
-            step_map = {
-                "1. History": "1. Health History",
-                "2. Labs": "2. Lab Results",
-                "3. Days": "3. Check-up Days",
-            }
-            reverse_map = {v: k for k, v in step_map.items()}
-            st.session_state.setdefault("intake_step_short", reverse_map.get(st.session_state.get("intake_step"), "1. History"))
-            if st.session_state.get("intake_step") in reverse_map:
-                st.session_state["intake_step_short"] = reverse_map[st.session_state["intake_step"]]
-
-            selected_short = render_button_nav(step_options, state_key="intake_step_short", columns_per_row=3)
-            selected_step = step_map[selected_short]
-            st.session_state["intake_step"] = selected_step
+            # Section switcher buttons (no numbering)
+            step_options = ["History", "Labs", "Days"]
+            selected_step = render_button_nav(step_options, state_key="intake_step", columns_per_row=3)
 
             st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
-            if selected_step == "1. Health History":
+            if selected_step == "History":
                 render_slider_field("age", show_flag=True)
                 render_sex_select("sex")
                 c_a, c_b = st.columns(2)
@@ -1357,12 +1361,12 @@ def main() -> None:
 
                 st.markdown("<div style='height:8px'></div>", unsafe_allow_html=True)
                 st.button(
-                    "Next: Lab Results →",
+                    "Next: Labs →",
                     on_click=set_intake_step,
-                    args=("2. Lab Results",),
+                    args=("Labs",),
                 )
 
-            elif selected_step == "2. Lab Results":
+            elif selected_step == "Labs":
                 render_slider_field("ejection_fraction", show_flag=True)
                 render_slider_field("serum_creatinine", show_flag=True)
                 render_slider_field("serum_sodium", show_flag=True)
@@ -1371,9 +1375,9 @@ def main() -> None:
 
                 nav1, nav2 = st.columns(2, gap="small")
                 with nav1:
-                    st.button("← Back", on_click=set_intake_step, args=("1. Health History",))
+                    st.button("← History", on_click=set_intake_step, args=("History",))
                 with nav2:
-                    st.button("Next: Check-up →", on_click=set_intake_step, args=("3. Check-up Days",))
+                    st.button("Next: Days →", on_click=set_intake_step, args=("Days",))
 
             else:
                 render_slider_field("time", show_flag=False)
@@ -1382,15 +1386,16 @@ def main() -> None:
                     key="live_what_if",
                     help="Turn off if you prefer clicking the button manually.",
                 )
-                st.button("← Back to Lab Results", on_click=set_intake_step, args=("2. Lab Results",))
+                st.button("← Labs", on_click=set_intake_step, args=("Labs",))
 
             st.markdown("<div style='height:10px'></div>", unsafe_allow_html=True)
 
-            run_clicked = st.button(
-                "Check Patient Risk",
-                type="primary",
-                disabled=pipeline is None,
-            )
+            with st.container(key="cta-assess"):
+                run_clicked = st.button(
+                    "Check Patient Risk",
+                    type="primary",
+                    disabled=pipeline is None,
+                )
 
         if pipeline is None:
             render_alert(
