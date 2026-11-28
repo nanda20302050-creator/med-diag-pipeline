@@ -1,4 +1,4 @@
-"""Heart Health Risk Checker — Clinical Decision-Support Dashboard.
+"""Heart Health Diagnostic — Clinical Decision-Support Dashboard.
 
 Clean, progressive-disclosure dark-mode interface using Document 4 design
 tokens and Document 5 error guards, paired with plain-English clinical labels,
@@ -942,9 +942,9 @@ def render_header(pipeline, metadata: dict) -> None:
         f"""
 <div class="app-header">
   <div>
-    <div class="app-title">Heart Health Risk Checker</div>
+    <div class="app-title">Heart Health Diagnostic</div>
     <div class="app-subtitle">
-      Estimates heart-event risk from 12 everyday health &amp; lab measurements
+      Clinical risk assessment from 12 key cardiac &amp; blood measurements
     </div>
   </div>
   <div class="header-right">
@@ -1305,7 +1305,7 @@ def render_history_view() -> None:
 
 def main() -> None:
     st.set_page_config(
-        page_title="Heart Health Risk Checker",
+        page_title="Heart Health Diagnostic",
         layout="wide",
         initial_sidebar_state="collapsed",
     )
